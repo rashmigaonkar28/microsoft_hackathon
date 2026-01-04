@@ -149,14 +149,41 @@ class OmnideskCore:
             print("\n" + "="*60)
             print("[*] OMNIDESK AI READY")
             print("Try saying: 'omnidesk what time is it?'")
+            print("OR type your command below and press Enter:")
             print("="*60 + "\n")
             
+            # Start console input in a separate task
+            console_task = asyncio.create_task(self._console_input_loop())
+            
             await self._main_loop()
+            
+            # Cancel console task on shutdown
+            console_task.cancel()
             
         except Exception as e:
             logger.error(f"Failed to start: {e}")
             await self.shutdown()
     
+    async def _console_input_loop(self):
+        """Loop to handle manual text commands from console"""
+        import aioconsole
+        while self.status.is_running:
+            try:
+                command = await aioconsole.ainput("User > ")
+                command = command.strip()
+                if not command:
+                    continue
+                    
+                if command.lower() in ['talk', 'listen', 'voice']:
+                    await self._handle_voice_input()
+                elif command.lower() in ['exit', 'quit']:
+                    self.status.is_running = False
+                else:
+                    await self.process_text_command(command)
+            except Exception as e:
+                logger.debug(f"Console input error: {e}")
+                await asyncio.sleep(1)
+
     async def _initialize_components(self):
         """Initialize all components"""
         components = [
@@ -214,6 +241,8 @@ class OmnideskCore:
                     
         except KeyboardInterrupt:
             logger.info("[INFO] Shutdown requested by user")
+        except asyncio.CancelledError:
+            pass
         except Exception as e:
             logger.error(f"💥 Fatal error in main loop: {e}")
         finally:
@@ -250,6 +279,9 @@ class OmnideskCore:
         self.status.is_listening = True
         
         try:
+            # Verbal confirmation
+            await self._speak_response("I'm listening.")
+            
             # Capture audio
             audio_data = await self.audio_capture.capture_until_silence()
             

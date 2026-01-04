@@ -54,14 +54,13 @@ async def run_omnidesk(config_path: str = "config.yaml", headless: bool = False)
     # Create necessary directories
     Path("logs").mkdir(exist_ok=True)
     Path("data").mkdir(exist_ok=True)
-    Path("models").mkdir(exist_ok=True)
     
+    overlay = None
     try:
         # Initialize Omnidesk core
         omnidesk = OmnideskCore(config_path)
         
         # Initialize UI overlay if not headless
-        overlay = None
         if not headless:
             try:
                 overlay = OmnideskOverlay(omnidesk.config.get('ui', {}))
@@ -70,6 +69,8 @@ async def run_omnidesk(config_path: str = "config.yaml", headless: bool = False)
                 # Connect overlay to Omnidesk events
                 async def on_command_received(command: str, context: dict):
                     overlay.update_status("processing", command=command)
+                
+                overlay.on_command_submit = omnidesk.process_text_command
                 
                 async def on_action_executed(actions: list, results: list):
                     if results and len(results) > 0:

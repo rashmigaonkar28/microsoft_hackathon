@@ -7,16 +7,7 @@ __description__ = "Your Ambient Intelligence Layer"
 
 from .omnidesk import OmnideskCore
 from .voice_engine import AudioCapture
-from .llm_engine import LocalLLM, PromptManager
-from .context_manager import SystemState, MemoryStore
-from .security import PermissionManager, AuditLogger
-from .command_processor import IntentParser, ActionExecutor, WorkflowOrchestrator
-
-__all__ = [
-    "OmnideskCore",
-    "AudioCapture",
-    "LocalLLM", "PromptManager",
-    "SystemState", "MemoryStore",
-    "PermissionManager", "AuditLogger",
-    "IntentParser", "ActionExecutor", "WorkflowOrchestrator"
-]
+from .whisper_wrapper import WhisperWrapper
+from .wake_word import WakeWordDetector
+from .tts_engine import TTSEngine
+from .llm_engine.local_llm import LocalLLM

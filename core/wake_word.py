@@ -1,81 +1,83 @@
 import asyncio
 import logging
+import re
 from typing import Optional
+import speech_recognition as sr
 
 logger = logging.getLogger(__name__)
 
 class WakeWordDetector:
     def __init__(self, config: dict):
         self.config = config
-        self.wake_word = config.get('wake_word', 'omnidesk')
+        self.wake_word = config.get('wake_word', 'omnidesk').lower()
         self.is_detecting = False
-        self.detection_count = 0
+        self.recognizer = sr.Recognizer()
+        # Tune for wake word which is usually short
+        self.recognizer.energy_threshold = 300
+        self.recognizer.pause_threshold = 0.5
+        self.recognizer.phrase_threshold = 0.3
+        self.recognizer.non_speaking_duration = 0.4
         
     async def initialize(self):
         """Initialize wake word detection"""
         logger.info(f"[INIT] Initializing wake word detector for '{self.wake_word}'")
         
         try:
-            # Try to import Porcupine for better detection
-            import pvporcupine
-            logger.info("Porcupine available for wake word detection")
-        except ImportError:
-            logger.info("Using simple wake word detection")
-        
+            # Check if we have microphone access
+            with sr.Microphone() as source:
+                logger.info("Microphone available for wake word")
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.5)
+        except Exception as e:
+            logger.warning(f"Wake word microphone check failed: {e}")
+            
         return True
     
     async def detect(self) -> bool:
         """Detect wake word in audio stream"""
+        # Run the blocking listen in a thread
         try:
-            # Try to use Porcupine for wake word detection
-            import pvporcupine
-            
-            if not hasattr(self, 'porcupine'):
-                try:
-                    self.porcupine = pvporcupine.create(keywords=["omnidesk"])
-                except Exception as e:
-                    logger.warning(f"Porcupine initialization failed: {e}")
-                    return await self._simple_wake_word_detect()
-            
-            return await self._porcupine_detect()
-            
-        except ImportError:
-            return await self._simple_wake_word_detect()
-    
-    async def _porcupine_detect(self) -> bool:
-        """Detect using Porcupine"""
-        try:
-            # Get audio from buffer (would need to integrate with audio stream)
-            # For now, use simple detection as fallback
-            return await self._simple_wake_word_detect()
+            detected = await asyncio.to_thread(self._listen_and_check)
+            return detected
         except Exception as e:
-            logger.error(f"Porcupine detection error: {e}")
+            logger.error(f"Error in wake word detection: {e}")
             return False
-    
-    async def _simple_wake_word_detect(self) -> bool:
-        """Simple wake word detection based on user input"""
-        # In headless mode, check for voice activity or use user input
-        # This makes it responsive to actual voice rather than timed intervals
-        
-        # Wait briefly and check if audio is being captured
-        await asyncio.sleep(0.5)
-        
-        # In a real implementation, this would check the audio buffer
-        # For now, accept wake word detection based on voice activity
-        import time
-        
-        if not hasattr(self, '_last_detection_time'):
-            self._last_detection_time = time.time()
-            return True
-        
-        # Only trigger wake word every 15 seconds to avoid constant listening
-        current_time = time.time()
-        if current_time - self._last_detection_time > 15:
-            self._last_detection_time = current_time
-            self.detection_count += 1
-            logger.info(f"[DETECT] Wake word ready for next command")
-            return True
-        
+            
+    def _listen_and_check(self) -> bool:
+        """Listen briefly and check for wake word"""
+        try:
+            with sr.Microphone() as source:
+                # Short timeout to not block main loop too long
+                # We listen for a phrase.
+                # Note: This checks for the wake word by hitting the STT API.
+                # For local performance, Porcupine is better, but this is the fallback.
+                try:
+                    audio = self.recognizer.listen(source, timeout=1.0, phrase_time_limit=3.0)
+                except sr.WaitTimeoutError:
+                    return False
+                
+                if not audio:
+                    return False
+                    
+                # Use Google Speech Recognition for now (online, but free/easy)
+                # Ideally use PocketSphinx for local wake word if installed
+                try:
+                    text = self.recognizer.recognize_google(audio)
+                    text = text.lower()
+                    logger.debug(f"[WAKE check] Heard: {text}")
+                    
+                    if self.wake_word in text:
+                        logger.info(f"[WAKE] Wake word '{self.wake_word}' detected!")
+                        return True
+                        
+                except sr.UnknownValueError:
+                    pass # just noise
+                except sr.RequestError as e:
+                    logger.warning(f"STT API invalid: {e}")
+                    
+        except Exception as e:
+            # logger.verbose(f"Wake word listen cycle failed: {e}")
+            pass
+            
         return False
     
     async def shutdown(self):
