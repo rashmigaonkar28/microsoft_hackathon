@@ -1,0 +1,68 @@
+omnidesk:
+  name: "Omnidesk AI"
+  version: "0.1.0"
+  description: "Your Ambient Intelligence Layer"
+  
+  voice:
+    enabled: true
+    wake_word: "omnidesk"
+    stt_engine: "whisper"  # whisper, vosk, google
+    tts_engine: "pyttsx3"  # pyttsx3, piper, coqui
+    language: "en"
+    energy_threshold: 50
+    pause_threshold: 1.2
+    listen_timeout: 10
+    phrase_time_limit: 15
+    
+  llm:
+    enabled: true
+    model_path: "models/llama/phi-2.Q4_K_M.gguf"
+    model_type: "phi-2"  # phi-2, mistral, llama2
+    context_size: 2048
+    temperature: 0.1
+    max_tokens: 500
+    n_threads: 8
+    
+  system:
+    platform: "auto"  # auto, windows, macos, linux
+    auto_update: false
+    check_interval: 5
+    log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+    emergency_timeout: 10
+    
+  security:
+    enabled: true
+    require_confirmation: true
+    default_permission_level: 2  # 0-5
+    audit_logging: true
+    encrypt_storage: true
+    
+  ui:
+    overlay: true
+    show_status: true
+    theme: "dark"  # dark, light, auto
+    position: "top-right"
+    
+  plugins:
+    enabled:
+      - file_manager
+      - process_manager
+      - developer_tools
+    auto_load: true
+    
+  memory:
+    vector_store: true
+    max_history: 1000
+    persist: true
+    
+  paths:
+    models: "models"
+    logs: "logs"
+    data: "data"
+    temp: "temp"
+    
+  features:
+    teach_mode: true
+    emergency_mode: true
+    developer_mode: false
+    cross_app: true
